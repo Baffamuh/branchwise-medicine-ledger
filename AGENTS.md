@@ -39,3 +39,4 @@ use the editor.
 - Roles live in `public.user_roles` (admin, manager, cashier); the first admin and invited staff get roles through `invitations` applied in the sign-in hook in `src/integrations/auth/auth.server.ts`. Never add self-promotion.
 - Search params are validated by hand with `readParam`/`compact` from `src/lib/search.ts`. Why: `@tanstack/zod-adapter` targets zod 3 and the project uses zod 4.
 - Route files export only `Route`; shared components live in `src/components/`.
+- Owner reports come from the `owner_report` database function, which refuses non-admins itself; cost of sales is `sale_item_batches.quantity × stock_batches.purchase_cost`. Report maths shown in the UI or the CSV lives in `src/lib/reports.ts`. Why: profit figures must stay private to the owner and agree between screen and download.

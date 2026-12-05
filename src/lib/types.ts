@@ -10,7 +10,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 };
 
 export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
-  admin: "Everything, including branches and staff",
+  admin: "Everything, including branches, staff and reports",
   manager: "Products, receiving stock and sales",
   cashier: "Sales and receipts only",
 };

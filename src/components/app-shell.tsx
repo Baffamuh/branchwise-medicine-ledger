@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
+  BarChart3,
   Boxes,
   Building2,
   LayoutDashboard,
@@ -26,6 +27,7 @@ const NAV = [
   { to: "/sales", label: "Sales & Receipts", icon: ReceiptText, adminOnly: false },
   { to: "/products", label: "Products", icon: PillIcon, adminOnly: false },
   { to: "/inventory", label: "Inventory", icon: Boxes, adminOnly: false },
+  { to: "/reports", label: "Reports", icon: BarChart3, adminOnly: true },
   { to: "/branches", label: "Branches", icon: Building2, adminOnly: true },
   { to: "/staff", label: "Staff", icon: Users, adminOnly: true },
 ] as const;

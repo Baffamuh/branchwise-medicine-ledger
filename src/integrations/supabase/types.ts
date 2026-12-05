@@ -533,6 +533,10 @@ export type Database = {
         Returns: boolean
       }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
+      owner_report: {
+        Args: { _branch_id?: string; _from: string; _to: string }
+        Returns: Json
+      }
       sales_summary: {
         Args: { _branch_id?: string; _from: string; _to: string }
         Returns: {
