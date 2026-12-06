@@ -45,6 +45,82 @@ export type Database = {
         }
         Relationships: []
       }
+      customers: {
+        Row: {
+          address: string
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+          notes: string
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+          notes?: string
+          phone?: string
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+          notes?: string
+          phone?: string
+        }
+        Relationships: []
+      }
+      expenses: {
+        Row: {
+          amount: number
+          branch_id: string
+          category: string
+          created_at: string
+          description: string
+          expense_date: string
+          id: string
+          recorded_by: string
+          recorded_by_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          branch_id: string
+          category: string
+          created_at?: string
+          description?: string
+          expense_date: string
+          id?: string
+          recorded_by: string
+          recorded_by_name?: string
+        }
+        Update: {
+          amount?: number
+          branch_id?: string
+          category?: string
+          created_at?: string
+          description?: string
+          expense_date?: string
+          id?: string
+          recorded_by?: string
+          recorded_by_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "expenses_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       invitations: {
         Row: {
           created_at: string
@@ -231,6 +307,7 @@ export type Database = {
           cashier_id: string
           cashier_name: string
           created_at: string
+          customer_id: string | null
           customer_name: string | null
           id: string
           item_count: number
@@ -245,6 +322,7 @@ export type Database = {
           cashier_id: string
           cashier_name?: string
           created_at?: string
+          customer_id?: string | null
           customer_name?: string | null
           id?: string
           item_count?: number
@@ -258,6 +336,7 @@ export type Database = {
           cashier_id?: string
           cashier_name?: string
           created_at?: string
+          customer_id?: string | null
           customer_name?: string | null
           id?: string
           item_count?: number
@@ -271,6 +350,20 @@ export type Database = {
             columns: ["branch_id"]
             isOneToOne: false
             referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customer_overview"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_customer_id_fkey"
+            columns: ["customer_id"]
+            isOneToOne: false
+            referencedRelation: "customers"
             referencedColumns: ["id"]
           },
         ]
@@ -313,6 +406,7 @@ export type Database = {
           received_at: string
           received_by: string
           received_by_name: string
+          supplier_id: string | null
         }
         ComputedFields: never
         Insert: {
@@ -327,6 +421,7 @@ export type Database = {
           received_at?: string
           received_by: string
           received_by_name?: string
+          supplier_id?: string | null
         }
         Update: {
           batch_number?: string
@@ -340,6 +435,7 @@ export type Database = {
           received_at?: string
           received_by?: string
           received_by_name?: string
+          supplier_id?: string | null
         }
         Relationships: [
           {
@@ -363,7 +459,55 @@ export type Database = {
             referencedRelation: "products"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "stock_batches_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "supplier_overview"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_batches_supplier_id_fkey"
+            columns: ["supplier_id"]
+            isOneToOne: false
+            referencedRelation: "suppliers"
+            referencedColumns: ["id"]
+          },
         ]
+      }
+      suppliers: {
+        Row: {
+          address: string
+          contact_person: string
+          created_at: string
+          email: string
+          id: string
+          is_active: boolean
+          name: string
+          phone: string
+        }
+        ComputedFields: never
+        Insert: {
+          address?: string
+          contact_person?: string
+          created_at?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          name: string
+          phone?: string
+        }
+        Update: {
+          address?: string
+          contact_person?: string
+          created_at?: string
+          email?: string
+          id?: string
+          is_active?: boolean
+          name?: string
+          phone?: string
+        }
+        Relationships: []
       }
       user_roles: {
         Row: {
@@ -389,6 +533,21 @@ export type Database = {
       }
     }
     Views: {
+      customer_overview: {
+        Row: {
+          address: string | null
+          created_at: string | null
+          id: string | null
+          last_sale_at: string | null
+          name: string | null
+          notes: string | null
+          phone: string | null
+          sale_count: number | null
+          total_spent: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
       product_overview: {
         Row: {
           brand_name: string | null
@@ -512,6 +671,24 @@ export type Database = {
           },
         ]
       }
+      supplier_overview: {
+        Row: {
+          address: string | null
+          batch_count: number | null
+          contact_person: string | null
+          created_at: string | null
+          email: string | null
+          id: string | null
+          is_active: boolean | null
+          last_received_at: string | null
+          name: string | null
+          phone: string | null
+          total_packs: number | null
+          total_value: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
     }
     Functions: {
       can_manage_stock: { Args: { _user_id: string }; Returns: boolean }
@@ -519,11 +696,16 @@ export type Database = {
         Args: {
           _amount_tendered?: number
           _branch_id: string
+          _customer_id?: string
           _customer_name?: string
           _items: Json
           _payment_method: Database["public"]["Enums"]["payment_method"]
         }
         Returns: string
+      }
+      expense_summary: {
+        Args: { _branch_id?: string; _from: string; _to: string }
+        Returns: Json
       }
       has_role: {
         Args: {
