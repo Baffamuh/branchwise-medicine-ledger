@@ -12,6 +12,7 @@ export type Report = {
   byCashier: ReportRow[];
   byPayment: { method: PaymentMethod; revenue: number; saleCount: number }[];
   topProducts: { name: string; sku: string; quantity: number; revenue: number; cost: number }[];
+  expenses: { total: number; byCategory: { category: string; amount: number; count: number }[] };
 };
 
 /** The longest period one report may cover. */
@@ -24,6 +25,11 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 /** Gross profit: what the sales brought in minus what the stock sold cost to buy. */
 export function profitOf(revenue: number, cost: number): number {
   return round2(revenue - cost);
+}
+
+/** Net profit: gross profit minus the running expenses (rent, salaries, fuel and so on) of the period. */
+export function netProfitOf(revenue: number, cost: number, expenses: number): number {
+  return round2(revenue - cost - expenses);
 }
 
 /** Profit as a share of revenue, to one decimal place; null when nothing was sold. */
@@ -99,6 +105,8 @@ export function reportCsv(report: Report, branchName: string): string {
     line("Cost of stock sold (NGN)", totals.cost),
     line("Gross profit (NGN)", profitOf(totals.revenue, totals.cost)),
     line("Profit margin (%)", percent(totals.revenue, totals.cost)),
+    line("Expenses (NGN)", report.expenses.total),
+    line("Net profit (NGN)", netProfitOf(totals.revenue, totals.cost, report.expenses.total)),
     line("Number of sales", totals.saleCount),
     line("Items sold", totals.itemsSold),
     "",
@@ -125,6 +133,10 @@ export function reportCsv(report: Report, branchName: string): string {
     ...report.topProducts.map((row) =>
       line(row.name, row.sku, row.quantity, row.revenue, row.cost, profitOf(row.revenue, row.cost), percent(row.revenue, row.cost)),
     ),
+    "",
+    line("Expenses by category"),
+    line("Category", "Entries", "Amount (NGN)"),
+    ...report.expenses.byCategory.map((row) => line(row.category, row.count, row.amount)),
   ];
   return rows.join("\r\n");
 }

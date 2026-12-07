@@ -76,6 +76,66 @@ export type Database = {
         }
         Relationships: []
       }
+      daily_closings: {
+        Row: {
+          branch_id: string
+          closed_by: string
+          closed_by_name: string
+          closing_date: string
+          counted_card: number
+          counted_cash: number
+          counted_transfer: number
+          created_at: string
+          expected_card: number
+          expected_cash: number
+          expected_transfer: number
+          id: string
+          notes: string
+          sale_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          branch_id: string
+          closed_by: string
+          closed_by_name?: string
+          closing_date: string
+          counted_card: number
+          counted_cash: number
+          counted_transfer: number
+          created_at?: string
+          expected_card?: number
+          expected_cash?: number
+          expected_transfer?: number
+          id?: string
+          notes?: string
+          sale_count?: number
+        }
+        Update: {
+          branch_id?: string
+          closed_by?: string
+          closed_by_name?: string
+          closing_date?: string
+          counted_card?: number
+          counted_cash?: number
+          counted_transfer?: number
+          created_at?: string
+          expected_card?: number
+          expected_cash?: number
+          expected_transfer?: number
+          id?: string
+          notes?: string
+          sale_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_closings_branch_id_fkey"
+            columns: ["branch_id"]
+            isOneToOne: false
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       expenses: {
         Row: {
           amount: number
@@ -703,6 +763,7 @@ export type Database = {
         }
         Returns: string
       }
+      day_takings: { Args: { _branch_id: string; _day: string }; Returns: Json }
       expense_summary: {
         Args: { _branch_id?: string; _from: string; _to: string }
         Returns: Json

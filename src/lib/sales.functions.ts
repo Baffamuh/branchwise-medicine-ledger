@@ -17,6 +17,7 @@ export const checkout = createServerFn({ method: "POST" })
       _payment_method: data.paymentMethod,
       _items: data.items.map((item) => ({ product_id: item.productId, quantity: item.quantity })),
       ...(data.customerName ? { _customer_name: data.customerName } : {}),
+      ...(data.customerId ? { _customer_id: data.customerId } : {}),
       ...(data.paymentMethod === "cash" && data.amountTendered !== undefined
         ? { _amount_tendered: data.amountTendered }
         : {}),
@@ -43,6 +44,7 @@ const SALES_PAGE = 100;
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const salesListSchema = z.object({
   branchId: z.string().uuid().optional(),
+  customerId: z.string().uuid().optional(),
   q: z.string().max(80).optional(),
   from: day.optional(),
   to: day.optional(),
@@ -69,6 +71,7 @@ export const listSales = createServerFn({ method: "GET" })
         .order("created_at", { ascending: false })
         .limit(SALES_PAGE + 1);
       if (data.branchId) query = query.eq("branch_id", data.branchId);
+      if (data.customerId) query = query.eq("customer_id", data.customerId);
       if (q) query = query.or(`reference.ilike.%${q}%,customer_name.ilike.%${q}%`);
 
       const [rows, summary] = await Promise.all([

@@ -37,6 +37,7 @@ export const receiveStockSchema = z.object({
   quantity: z.number({ message: "Quantity is required" }).int("Quantity must be a whole number").positive("Quantity must be above zero").max(10_000_000),
   purchaseCost: z.number({ message: "Purchase cost is required" }).min(0, "Purchase cost cannot be negative").max(100_000_000),
   expiryDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose an expiry date"),
+  supplierId: z.string().uuid().optional(),
 });
 export type ReceiveStockInput = z.infer<typeof receiveStockSchema>;
 
@@ -44,6 +45,7 @@ export const checkoutSchema = z.object({
   branchId: z.string().uuid("Choose a branch"),
   paymentMethod: z.enum(["cash", "card", "bank_transfer"]),
   customerName: z.string().trim().max(120).optional(),
+  customerId: z.string().uuid().optional(),
   amountTendered: z.number().min(0).max(1_000_000_000).optional(),
   items: z
     .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().positive().max(1_000_000) }))
@@ -51,6 +53,66 @@ export const checkoutSchema = z.object({
     .max(200),
 });
 export type CheckoutInput = z.infer<typeof checkoutSchema>;
+
+export const supplierSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: text("Supplier name", 150),
+  contactPerson: z.string().trim().max(120),
+  phone: z.string().trim().max(40),
+  email: z
+    .string()
+    .trim()
+    .max(255)
+    .refine((value) => value === "" || /^\S+@\S+\.\S+$/.test(value), "Enter a valid email address"),
+  address: z.string().trim().max(250),
+  isActive: z.boolean(),
+});
+export type SupplierInput = z.infer<typeof supplierSchema>;
+
+export const customerSchema = z.object({
+  id: z.string().uuid().optional(),
+  name: text("Customer name", 120),
+  phone: z.string().trim().max(40),
+  address: z.string().trim().max(250),
+  notes: z.string().trim().max(500),
+});
+export type CustomerInput = z.infer<typeof customerSchema>;
+
+export const EXPENSE_CATEGORIES = [
+  "Rent",
+  "Salaries",
+  "Fuel",
+  "Electricity",
+  "Transport",
+  "Repairs & maintenance",
+  "Office supplies",
+  "Taxes & levies",
+  "Other",
+] as const;
+
+const dayString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Choose a date");
+
+export const expenseSchema = z.object({
+  branchId: z.string().uuid("Choose a branch"),
+  category: text("Category", 60),
+  description: z.string().trim().max(250),
+  amount: z.number({ message: "Amount is required" }).positive("Amount must be above zero").max(1_000_000_000),
+  expenseDate: dayString,
+});
+export type ExpenseInput = z.infer<typeof expenseSchema>;
+
+const counted = (label: string) =>
+  z.number({ message: `${label} is required (enter 0 if none)` }).min(0, `${label} cannot be negative`).max(1_000_000_000);
+
+export const closingSchema = z.object({
+  branchId: z.string().uuid("Choose a branch"),
+  date: dayString,
+  countedCash: counted("Cash counted"),
+  countedCard: counted("Card total"),
+  countedTransfer: counted("Transfer total"),
+  notes: z.string().trim().max(500),
+});
+export type ClosingInput = z.infer<typeof closingSchema>;
 
 export const roleSchema = z.enum(["admin", "manager", "cashier"]);
 

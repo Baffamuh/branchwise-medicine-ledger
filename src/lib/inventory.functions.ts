@@ -114,6 +114,7 @@ export type Batch = {
   expiryDate: string;
   receivedAt: string;
   receivedByName: string;
+  supplierName: string | null;
   isExpired: boolean;
 };
 
@@ -123,7 +124,7 @@ export const listBatches = createServerFn({ method: "GET" })
   .handler(async ({ data, context }): Promise<Batch[]> => {
     const { data: rows, error } = await context.supabase
       .from("stock_batches")
-      .select("id, batch_number, quantity_received, quantity_remaining, purchase_cost, expiry_date, received_at, received_by_name")
+      .select("id, batch_number, quantity_received, quantity_remaining, purchase_cost, expiry_date, received_at, received_by_name, supplier:suppliers(name)")
       .eq("product_id", data.productId)
       .eq("branch_id", data.branchId)
       .order("expiry_date")
@@ -140,6 +141,7 @@ export const listBatches = createServerFn({ method: "GET" })
       expiryDate: row.expiry_date,
       receivedAt: row.received_at,
       receivedByName: row.received_by_name,
+      supplierName: row.supplier?.name ?? null,
       isExpired: row.expiry_date <= today,
     }));
   });
@@ -170,6 +172,7 @@ export const receiveStock = createServerFn({ method: "POST" })
       expiry_date: data.expiryDate,
       received_by: context.userId,
       received_by_name: profile?.display_name?.trim() || profile?.email || "Staff",
+      ...(data.supplierId ? { supplier_id: data.supplierId } : {}),
     });
     if (error) {
       return {

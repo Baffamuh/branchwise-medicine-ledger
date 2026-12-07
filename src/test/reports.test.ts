@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { marginPercent, profitOf, reportCsv, resolveRange, seriesOf, type Report } from "@/lib/reports";
+import { marginPercent, netProfitOf, profitOf, reportCsv, resolveRange, seriesOf, type Report } from "@/lib/reports";
 
 describe("profit", () => {
   it("is revenue minus the purchase cost of the stock sold", () => {
@@ -10,6 +10,11 @@ describe("profit", () => {
 
   it("shows a loss as a negative figure", () => {
     expect(profitOf(500, 650)).toBe(-150);
+  });
+
+  it("net profit also takes off the expenses of the period", () => {
+    expect(netProfitOf(1000, 600, 150)).toBe(250);
+    expect(netProfitOf(1000, 600, 450.5)).toBe(-50.5);
   });
 
   it("gives the margin as a share of revenue, and none when nothing was sold", () => {
@@ -74,6 +79,7 @@ describe("spreadsheet download", () => {
     byCashier: [{ name: "=HYPERLINK(1)", revenue: 1000, cost: 600, saleCount: 2 }],
     byPayment: [{ method: "bank_transfer", revenue: 1000, saleCount: 2 }],
     topProducts: [{ name: "Paracetamol", sku: "PCM-500", quantity: 5, revenue: 1000, cost: 600.5 }],
+    expenses: { total: 150, byCategory: [{ category: "Fuel", amount: 150, count: 3 }] },
   };
   const csv = reportCsv(report, "All branches").split("\r\n");
 
@@ -83,6 +89,9 @@ describe("spreadsheet download", () => {
     expect(csv).toContain("Profit margin (%),40");
     expect(csv).toContain("Paracetamol,PCM-500,5,1000,600.50,399.50,40");
     expect(csv).toContain("Bank Transfer,2,1000");
+    expect(csv).toContain("Expenses (NGN),150");
+    expect(csv).toContain("Net profit (NGN),250");
+    expect(csv).toContain("Fuel,3,150");
   });
 
   it("quotes names with commas and never lets a name run as a formula", () => {

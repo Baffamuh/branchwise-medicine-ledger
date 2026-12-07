@@ -24,18 +24,29 @@ const reportShape = z.object({
   top_products: z.array(z.object({ name: z.string(), sku: z.string(), quantity: amount, revenue: amount, cost: amount })),
 });
 
+const expenseShape = z.object({
+  total: amount,
+  by_category: z.array(z.object({ category: z.string(), amount, count: amount })),
+});
+
 /** Revenue, cost and profit for a period. The database refuses anyone who is not an administrator. */
 export const getReport = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => reportInput.parse(input ?? {}))
   .handler(async ({ data, context }): Promise<Report> => {
     const range = resolveRange(data.from, data.to, todayInLagos());
-    const { data: raw, error } = await context.supabase.rpc("owner_report", {
-      _from: lagosDayStart(range.from),
-      _to: lagosDayStart(addDays(range.to, 1)),
-      ...(data.branchId ? { _branch_id: data.branchId } : {}),
-    });
+    const branch = data.branchId ? { _branch_id: data.branchId } : {};
+    const [{ data: raw, error }, spent] = await Promise.all([
+      context.supabase.rpc("owner_report", {
+        _from: lagosDayStart(range.from),
+        _to: lagosDayStart(addDays(range.to, 1)),
+        ...branch,
+      }),
+      context.supabase.rpc("expense_summary", { _from: range.from, _to: range.to, ...branch }),
+    ]);
     if (error) throw new Error(describe(error));
+    if (spent.error) throw new Error(describe(spent.error));
+    const expenses = expenseShape.parse(spent.data);
 
     const report = reportShape.parse(raw);
     const rows = (list: z.infer<typeof group>[]) =>
@@ -54,5 +65,6 @@ export const getReport = createServerFn({ method: "GET" })
       byCashier: rows(report.by_cashier),
       byPayment: report.by_payment.map((row) => ({ method: row.method, revenue: row.revenue, saleCount: row.sale_count })),
       topProducts: report.top_products,
+      expenses: { total: expenses.total, byCategory: expenses.by_category },
     };
   });

@@ -33,3 +33,9 @@ export function describe(error: DbError, duplicateMessage?: string): string {
       return "Something went wrong. Please try again.";
   }
 }
+
+/** The name staff see next to records this person made. */
+export async function staffName(db: Db, userId: string): Promise<string> {
+  const { data } = await db.from("staff_profiles").select("display_name, email").eq("user_id", userId).maybeSingle();
+  return data?.display_name?.trim() || data?.email || "Staff";
+}

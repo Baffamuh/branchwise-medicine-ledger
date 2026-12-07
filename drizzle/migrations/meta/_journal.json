@@ -29,6 +29,13 @@
       "when": 1796534964848,
       "tag": "0003_suppliers_customers_expenses",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796639148963,
+      "tag": "0004_daily_closings",
+      "breakpoints": true
     }
   ]
 }
