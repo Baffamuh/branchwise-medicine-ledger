@@ -13,7 +13,7 @@ import { listBranches } from "@/lib/branches.functions";
 import { deliverFile } from "@/lib/download";
 import { addDays, formatDay, formatNaira, todayInLagos } from "@/lib/format";
 import { pageHead } from "@/lib/head";
-import { marginPercent, profitOf, reportCsv, resolveRange, seriesOf, type ReportRow } from "@/lib/reports";
+import { marginPercent, netProfitOf, profitOf, reportCsv, resolveRange, seriesOf, type ReportRow } from "@/lib/reports";
 import { getReport } from "@/lib/reports.functions";
 import { compact, readDay, readUuid } from "@/lib/search";
 import { PAYMENT_LABELS, isAdmin } from "@/lib/types";
@@ -119,6 +119,7 @@ function ReportsPage() {
   const { totals } = report;
   const profit = profitOf(totals.revenue, totals.cost);
   const margin = marginPercent(totals.revenue, totals.cost);
+  const netProfit = netProfitOf(totals.revenue, totals.cost, report.expenses.total);
   const { unit, points } = seriesOf(report.byDay, report.from, report.to);
   const peak = Math.max(...points.map((point) => point.revenue), 0);
   const branchName = branches.find((branch) => branch.id === search.branch)?.name ?? "All branches";
@@ -145,7 +146,7 @@ function ReportsPage() {
         title="Reports"
         description={`${period} · ${branchName}`}
         actions={
-          <Button onClick={download} disabled={totals.saleCount === 0}>
+          <Button onClick={download} disabled={totals.saleCount === 0 && report.expenses.total === 0}>
             <Download aria-hidden /> Download spreadsheet
           </Button>
         }
@@ -190,6 +191,26 @@ function ReportsPage() {
           value={String(totals.saleCount)}
           note={totals.saleCount > 0 ? `${formatNaira(totals.revenue / totals.saleCount)} average sale` : "No sales in this period"}
           icon={<ReceiptText className="size-4.5" aria-hidden />}
+        />
+      </div>
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <Stat
+          label="Running expenses"
+          value={formatNaira(report.expenses.total)}
+          note={
+            report.expenses.byCategory.length === 0
+              ? "No expenses recorded in this period"
+              : report.expenses.byCategory.map((row) => `${row.category} ${formatNaira(row.amount)}`).join(" · ")
+          }
+          icon={<Wallet className="size-4.5" aria-hidden />}
+        />
+        <Stat
+          label="Net profit"
+          value={formatNaira(netProfit)}
+          note="Gross profit minus running expenses"
+          icon={<Coins className="size-4.5" aria-hidden />}
+          {...(netProfit < 0 ? { tone: "bad" as const } : {})}
         />
       </div>
 

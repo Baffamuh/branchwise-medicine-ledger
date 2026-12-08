@@ -2,6 +2,10 @@ import { useState, type ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
 import {
   BarChart3,
+  ClipboardCheck,
+  Contact,
+  Truck,
+  Wallet,
   Boxes,
   Building2,
   LayoutDashboard,
@@ -19,17 +23,22 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { lovable } from "@/integrations/lovable-client";
 import type { Me } from "@/lib/me.functions";
-import { ROLE_LABELS, isAdmin, topRole } from "@/lib/types";
+import { ROLE_LABELS, canManageStock, isAdmin, topRole } from "@/lib/types";
 
+// access: who sees the entry. The pages and the database enforce the same rules themselves.
 const NAV = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, adminOnly: false },
-  { to: "/pos", label: "Sell", icon: ShoppingCart, adminOnly: false },
-  { to: "/sales", label: "Sales & Receipts", icon: ReceiptText, adminOnly: false },
-  { to: "/products", label: "Products", icon: PillIcon, adminOnly: false },
-  { to: "/inventory", label: "Inventory", icon: Boxes, adminOnly: false },
-  { to: "/reports", label: "Reports", icon: BarChart3, adminOnly: true },
-  { to: "/branches", label: "Branches", icon: Building2, adminOnly: true },
-  { to: "/staff", label: "Staff", icon: Users, adminOnly: true },
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, access: "all" },
+  { to: "/pos", label: "Sell", icon: ShoppingCart, access: "all" },
+  { to: "/sales", label: "Sales & Receipts", icon: ReceiptText, access: "all" },
+  { to: "/customers", label: "Customers", icon: Contact, access: "all" },
+  { to: "/products", label: "Products", icon: PillIcon, access: "all" },
+  { to: "/inventory", label: "Inventory", icon: Boxes, access: "all" },
+  { to: "/suppliers", label: "Suppliers", icon: Truck, access: "manage" },
+  { to: "/expenses", label: "Expenses", icon: Wallet, access: "manage" },
+  { to: "/closing", label: "Daily closing", icon: ClipboardCheck, access: "manage" },
+  { to: "/reports", label: "Reports", icon: BarChart3, access: "admin" },
+  { to: "/branches", label: "Branches", icon: Building2, access: "admin" },
+  { to: "/staff", label: "Staff", icon: Users, access: "admin" },
 ] as const;
 
 export function Brand() {
@@ -99,10 +108,10 @@ export function UserControls({ me }: { me: Me }) {
 }
 
 function NavLinks({ me, onNavigate }: { me: Me; onNavigate?: () => void }) {
-  const admin = isAdmin(me.roles);
+  const allowed = { all: true, manage: canManageStock(me.roles), admin: isAdmin(me.roles) };
   return (
     <nav className="grid gap-1" aria-label="Main">
-      {NAV.filter((item) => admin || !item.adminOnly).map(({ to, label, icon: Icon }) => (
+      {NAV.filter((item) => allowed[item.access]).map(({ to, label, icon: Icon }) => (
         <Link
           key={to}
           to={to}

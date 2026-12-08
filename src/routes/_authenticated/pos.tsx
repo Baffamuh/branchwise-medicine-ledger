@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { Banknote, Building2, CreditCard, Landmark, Minus, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Banknote, Building2, CreditCard, Landmark, Minus, Plus, ShoppingCart, Trash2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 
 import { BranchSelect } from "@/components/branch-select";
@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { listBranches } from "@/lib/branches.functions";
+import { listCustomers } from "@/lib/customers.functions";
 import { formatDay, formatNaira } from "@/lib/format";
 import { pageHead } from "@/lib/head";
 import { listStock } from "@/lib/inventory.functions";
@@ -50,10 +51,20 @@ function PosPage() {
   const [method, setMethod] = useState<PaymentMethod>("cash");
   const [tendered, setTendered] = useState("");
   const [customer, setCustomer] = useState("");
+  const [savedCustomer, setSavedCustomer] = useState<{ id: string; phone: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadStock = useServerFn(listStock);
   const pay = useServerFn(checkout);
+  const findCustomers = useServerFn(listCustomers);
+
+  const customerTerm = customer.trim();
+  const customerMatches = useQuery({
+    queryKey: ["customer-search", customerTerm],
+    queryFn: () => findCustomers({ data: { q: customerTerm, limit: 5 } }),
+    enabled: customerTerm.length >= 2 && savedCustomer === null,
+    staleTime: 30_000,
+  });
 
   const stock = useQuery({
     queryKey: ["live", "pos-stock", branchId, term],
@@ -97,6 +108,7 @@ function PosPage() {
       setCart([]);
       setTendered("");
       setCustomer("");
+      setSavedCustomer(null);
       await navigate({ to: "/sales/$saleId", params: { saleId: result.saleId } });
     },
     onError: () => setError("The sale could not be saved. Check your connection and try again."),
@@ -114,6 +126,7 @@ function PosPage() {
       paymentMethod: method,
       items: cart.map((line) => ({ productId: line.productId, quantity: line.quantity })),
       ...(name ? { customerName: name } : {}),
+      ...(savedCustomer ? { customerId: savedCustomer.id } : {}),
       ...(method === "cash" && cash !== null ? { amountTendered: cash } : {}),
     });
   };
@@ -333,7 +346,39 @@ function PosPage() {
                 <Label htmlFor="customer" className="mb-1.5 block">
                   Customer name
                 </Label>
-                <Input id="customer" value={customer} maxLength={120} onChange={(event) => setCustomer(event.target.value)} placeholder="Optional" />
+                <Input
+                  id="customer"
+                  value={customer}
+                  maxLength={120}
+                  onChange={(event) => {
+                    setCustomer(event.target.value);
+                    setSavedCustomer(null);
+                  }}
+                  placeholder="Optional: type to find a saved customer"
+                />
+                {savedCustomer ? (
+                  <p className="mt-1.5 flex items-center gap-1.5 text-xs font-medium text-success">
+                    <UserCheck className="size-3.5" aria-hidden /> Saved customer{savedCustomer.phone ? ` · ${savedCustomer.phone}` : ""}
+                  </p>
+                ) : customerMatches.data && customerMatches.data.customers.length > 0 && customerTerm.length >= 2 ? (
+                  <ul className="mt-1.5 divide-y rounded-md border" aria-label="Saved customers">
+                    {customerMatches.data.customers.map((match) => (
+                      <li key={match.id}>
+                        <button
+                          type="button"
+                          className="grid w-full grid-cols-[minmax(0,1fr)_auto] gap-2 px-3 py-2 text-left text-sm hover:bg-accent"
+                          onClick={() => {
+                            setCustomer(match.name);
+                            setSavedCustomer({ id: match.id, phone: match.phone });
+                          }}
+                        >
+                          <span className="truncate font-medium">{match.name}</span>
+                          <span className="text-xs text-muted-foreground">{match.phone}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
               </div>
 
               <FormError message={error} />

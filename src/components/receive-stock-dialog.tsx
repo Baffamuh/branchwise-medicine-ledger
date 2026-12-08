@@ -12,11 +12,15 @@ import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Branch } from "@/lib/branches.functions";
 import { addDays, todayInLagos } from "@/lib/format";
 import { receiveStock } from "@/lib/inventory.functions";
 import { searchProducts, type ProductOption } from "@/lib/products.functions";
 import { receiveStockSchema, type ReceiveStockInput } from "@/lib/schemas";
+import { listSuppliers } from "@/lib/suppliers.functions";
+
+const NO_SUPPLIER = "none";
 
 export function ReceiveStockDialog({
   branches,
@@ -46,6 +50,7 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
   const router = useRouter();
   const receive = useServerFn(receiveStock);
   const search = useServerFn(searchProducts);
+  const loadSuppliers = useServerFn(listSuppliers);
   const active = branches.filter((branch) => branch.isActive);
 
   const [term, setTerm] = useState("");
@@ -57,6 +62,7 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
   const [quantity, setQuantity] = useState("");
   const [purchaseCost, setPurchaseCost] = useState("");
   const [expiryDate, setExpiryDate] = useState<string | undefined>();
+  const [supplierId, setSupplierId] = useState<string | undefined>();
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -66,6 +72,9 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
     placeholderData: keepPreviousData,
     enabled: product === null,
   });
+
+  const suppliers = useQuery({ queryKey: ["suppliers"], queryFn: () => loadSuppliers() });
+  const activeSuppliers = (suppliers.data ?? []).filter((supplier) => supplier.isActive);
 
   const mutation = useMutation({
     mutationFn: (input: ReceiveStockInput) => receive({ data: input }),
@@ -94,6 +103,7 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
       quantity: num(quantity),
       purchaseCost: num(purchaseCost),
       expiryDate: expiryDate ?? "",
+      ...(supplierId ? { supplierId } : {}),
     });
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error.issues));
@@ -173,6 +183,21 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
         </Field>
         <Field label="Purchase cost per pack (₦)" htmlFor="receive-cost" error={errors["purchaseCost"]}>
           <Input id="receive-cost" type="number" inputMode="decimal" min="0" step="0.01" value={purchaseCost} onChange={(e) => setPurchaseCost(e.target.value)} placeholder="0.00" className="h-10" />
+        </Field>
+        <Field label="Supplier" htmlFor="receive-supplier" hint={activeSuppliers.length === 0 ? "Optional. Add suppliers on the Suppliers screen." : "Optional."} className="sm:col-span-2">
+          <Select value={supplierId ?? NO_SUPPLIER} onValueChange={(next) => setSupplierId(next === NO_SUPPLIER ? undefined : next)}>
+            <SelectTrigger id="receive-supplier" className="h-10 w-full bg-card">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NO_SUPPLIER}>No supplier chosen</SelectItem>
+              {activeSuppliers.map((supplier) => (
+                <SelectItem key={supplier.id} value={supplier.id}>
+                  {supplier.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <Field label="Expiry date" htmlFor="receive-expiry" error={errors["expiryDate"]} className="sm:col-span-2">
           <DatePicker id="receive-expiry" value={expiryDate} onChange={setExpiryDate} placeholder="Pick the expiry date" minDay={tomorrow} invalid={Boolean(errors["expiryDate"])} />
