@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { Link, createFileRoute, useRouter } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,15 +9,18 @@ import { BranchSelect } from "@/components/branch-select";
 import { FormError } from "@/components/field";
 import { EmptyState, PageHeader, Pill } from "@/components/page-header";
 import { RouteError, RouteNotFound } from "@/components/route-states";
+import { ScanButton } from "@/components/scan-button";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useScanner } from "@/hooks/use-scanner";
+import { normalizeCode } from "@/lib/barcode";
 import { listBranches } from "@/lib/branches.functions";
 import { listCustomers } from "@/lib/customers.functions";
 import { formatDay, formatNaira } from "@/lib/format";
 import { pageHead } from "@/lib/head";
-import { listStock } from "@/lib/inventory.functions";
+import { findByCode, listStock } from "@/lib/inventory.functions";
 import { addToCart, cartCount, cartTotal, changeDue, lineTotal, removeFromCart, setQuantity, stockProblems, type CartLine } from "@/lib/pos";
 import { checkout } from "@/lib/sales.functions";
 import type { CheckoutInput } from "@/lib/schemas";
@@ -57,6 +60,7 @@ function PosPage() {
   const loadStock = useServerFn(listStock);
   const pay = useServerFn(checkout);
   const findCustomers = useServerFn(listCustomers);
+  const findCode = useServerFn(findByCode);
 
   const customerTerm = customer.trim();
   const customerMatches = useQuery({
@@ -88,6 +92,60 @@ function PosPage() {
       return changed ? next : lines;
     });
   }, [rows]);
+
+  const cartRef = useRef(cart);
+  useEffect(() => {
+    cartRef.current = cart;
+  }, [cart]);
+
+  const lookup = useMutation({
+    mutationFn: (code: string) => findCode({ data: { code, ...(branchId ? { branchId } : {}) } }),
+  });
+
+  /** Adds the product whose barcode or SKU was scanned. Quiet when it came from the search box. */
+  const handleCode = async (raw: string, quiet = false): Promise<boolean> => {
+    const code = normalizeCode(raw);
+    if (!code) {
+      if (!quiet) toast.error("That code could not be read. Try again.");
+      return false;
+    }
+    let match: Awaited<ReturnType<typeof findCode>>;
+    try {
+      match = await lookup.mutateAsync(code);
+    } catch {
+      toast.error("The product could not be looked up. Check your connection.");
+      return false;
+    }
+    if (!match) {
+      if (!quiet) toast.error(`No product has the code ${code}.`);
+      return false;
+    }
+    const row = match.stock;
+    if (!row || row.available <= 0) {
+      toast.error(`${match.product.brandName} has no stock to sell at this branch.`);
+      return true;
+    }
+    const inCart = cartRef.current.find((line) => line.productId === row.productId)?.quantity ?? 0;
+    if (inCart >= row.available) {
+      toast.warning(`All ${row.available} of ${row.brandName} in stock are already in the cart.`);
+      return true;
+    }
+    setError(null);
+    setCart((lines) =>
+      addToCart(lines, {
+        productId: row.productId,
+        brandName: row.brandName,
+        genericName: row.genericName,
+        packSize: row.packSize,
+        sku: row.sku,
+        unitPrice: row.sellingPrice,
+        available: row.available,
+      }),
+    );
+    toast.success(`${row.brandName} added to cart`);
+    return true;
+  };
+  useScanner((code) => void handleCode(code), Boolean(branchId));
 
   const total = cartTotal(cart);
   const count = cartCount(cart);
@@ -167,7 +225,10 @@ function PosPage() {
         <section aria-label="Products" className="min-w-0">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row">
             <BranchSelect branches={branches} value={branchId} onChange={changeBranch} />
-            <SearchInput label="Search products to sell" placeholder="Search by brand, generic name or SKU" value={term} onChange={setTerm} autoFocus />
+            <div className="flex min-w-0 flex-1 gap-2">
+              <SearchInput label="Search products to sell" placeholder="Search or scan a barcode" value={term} onChange={setTerm} autoFocus onEnter={(text) => handleCode(text, true)} />
+              <ScanButton continuous onScan={(code) => void handleCode(code)} />
+            </div>
           </div>
 
           {stock.isPending ? (

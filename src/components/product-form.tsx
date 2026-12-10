@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { Field, FormError, fieldErrors } from "@/components/field";
+import { ScanButton } from "@/components/scan-button";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -17,6 +18,7 @@ type Draft = {
   genericName: string;
   category: string;
   sku: string;
+  barcode: string;
   packSize: string;
   sellingPrice: string;
   reorderThreshold: string;
@@ -28,6 +30,7 @@ const blank: Draft = {
   genericName: "",
   category: "",
   sku: "",
+  barcode: "",
   packSize: "",
   sellingPrice: "",
   reorderThreshold: "",
@@ -39,6 +42,7 @@ const toDraft = (product: Product): Draft => ({
   genericName: product.genericName,
   category: product.category,
   sku: product.sku,
+  barcode: product.barcode,
   packSize: product.packSize,
   sellingPrice: String(product.sellingPrice),
   reorderThreshold: String(product.reorderThreshold),
@@ -105,6 +109,7 @@ function ProductForm({ product, categories, onDone }: { product: Product | null;
       genericName: draft.genericName,
       category: draft.category,
       sku: draft.sku,
+      barcode: draft.barcode,
       packSize: draft.packSize,
       sellingPrice: draft.sellingPrice.trim() === "" ? Number.NaN : Number(draft.sellingPrice),
       reorderThreshold: draft.reorderThreshold.trim() === "" ? Number.NaN : Number(draft.reorderThreshold),
@@ -137,6 +142,24 @@ function ProductForm({ product, categories, onDone }: { product: Product | null;
         </Field>
         <Field label="SKU" htmlFor="sku" error={errors["sku"]} hint="A unique code for this product.">
           <Input id="sku" value={draft.sku} maxLength={60} onChange={(e) => set("sku", e.target.value.toUpperCase())} placeholder="e.g. PCM-500-TAB" className="font-mono uppercase" />
+        </Field>
+        <Field label="Barcode" htmlFor="barcode" error={errors["barcode"]} hint="Optional. Scan the pack or type the number under the bars." className="sm:col-span-2">
+          <div className="flex gap-2">
+            <Input
+              id="barcode"
+              value={draft.barcode}
+              maxLength={60}
+              inputMode="text"
+              onChange={(e) => set("barcode", e.target.value.toUpperCase())}
+              // A handheld scanner ends with Enter, which must not submit a half-filled form.
+              onKeyDown={(e) => {
+                if (e.key === "Enter") e.preventDefault();
+              }}
+              placeholder="e.g. 6151234567890"
+              className="font-mono"
+            />
+            <ScanButton onScan={(code) => set("barcode", code.trim().toUpperCase())} />
+          </div>
         </Field>
         <Field label="Pack size" htmlFor="packSize" error={errors["packSize"]}>
           <Input id="packSize" value={draft.packSize} maxLength={60} onChange={(e) => set("packSize", e.target.value)} placeholder="e.g. 10 x 10 tablets" />

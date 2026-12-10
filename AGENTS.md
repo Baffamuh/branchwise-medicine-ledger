@@ -40,3 +40,5 @@ use the editor.
 - Search params are validated by hand with `readParam`/`compact` from `src/lib/search.ts`. Why: `@tanstack/zod-adapter` targets zod 3 and the project uses zod 4.
 - Route files export only `Route`; shared components live in `src/components/`.
 - Owner reports come from the `owner_report` database function, which refuses non-admins itself; cost of sales is `sale_item_batches.quantity × stock_batches.purchase_cost`. Report maths shown in the UI or the CSV lives in `src/lib/reports.ts`. Why: profit figures must stay private to the owner and agree between screen and download.
+- Images the app shows (logo, favicon) are plain files in `public/` referenced by root path (`/logo-512.png`), not `.asset.json` pointers. Why: the owner also hosts the app on Vercel, where `/__l5e/assets-v1/` URLs do not exist.
+- Scanned codes are resolved by the `findByCode` server function (exact match on `products.barcode`, then `products.sku`), never by filtering the visible list; code cleaning and handheld-scanner detection live in `src/lib/barcode.ts`. Why: the list is paged, so a scanned product may not be loaded.

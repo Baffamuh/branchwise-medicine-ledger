@@ -36,6 +36,13 @@
       "when": 1796639148963,
       "tag": "0004_daily_closings",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796892520068,
+      "tag": "0005_product_barcode",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { BranchSelect } from "@/components/branch-select";
 import { DatePicker } from "@/components/date-picker";
 import { Field, FormError, fieldErrors } from "@/components/field";
+import { ScanButton } from "@/components/scan-button";
 import { SearchInput } from "@/components/search-input";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,7 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { Branch } from "@/lib/branches.functions";
 import { addDays, todayInLagos } from "@/lib/format";
-import { receiveStock } from "@/lib/inventory.functions";
+import { useScanner } from "@/hooks/use-scanner";
+import { normalizeCode } from "@/lib/barcode";
+import { findByCode, receiveStock } from "@/lib/inventory.functions";
 import { searchProducts, type ProductOption } from "@/lib/products.functions";
 import { receiveStockSchema, type ReceiveStockInput } from "@/lib/schemas";
 import { listSuppliers } from "@/lib/suppliers.functions";
@@ -51,6 +54,7 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
   const receive = useServerFn(receiveStock);
   const search = useServerFn(searchProducts);
   const loadSuppliers = useServerFn(listSuppliers);
+  const findCode = useServerFn(findByCode);
   const active = branches.filter((branch) => branch.isActive);
 
   const [term, setTerm] = useState("");
@@ -89,6 +93,31 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
     },
     onError: () => setFormError("The stock could not be saved. Check your connection and try again."),
   });
+
+  const lookup = useMutation({ mutationFn: (code: string) => findCode({ data: { code } }) });
+
+  /** Picks the product whose barcode or SKU was scanned. Quiet when it came from the search box. */
+  const handleCode = async (raw: string, quiet = false): Promise<boolean> => {
+    const code = normalizeCode(raw);
+    if (!code) {
+      if (!quiet) toast.error("That code could not be read. Try again.");
+      return false;
+    }
+    try {
+      const match = await lookup.mutateAsync(code);
+      if (!match) {
+        if (!quiet) toast.error(`No product has the code ${code}. Add it under Products first.`);
+        return false;
+      }
+      setProduct(match.product);
+      setErrors((prev) => ({ ...prev, productId: "" }));
+      return true;
+    } catch {
+      toast.error("The product could not be looked up. Check your connection.");
+      return false;
+    }
+  };
+  useScanner((code) => void handleCode(code));
 
   const tomorrow = addDays(todayInLagos(), 1);
   const num = (value: string) => (value.trim() === "" ? Number.NaN : Number(value));
@@ -138,8 +167,9 @@ function ReceiveForm({ branches, defaultBranchId, onDone }: { branches: Branch[]
           </div>
         ) : (
           <div className="rounded-lg border">
-            <div className="p-2">
-              <SearchInput label="Search for a product" placeholder="Search by brand, generic name or SKU" value={term} onChange={setTerm} />
+            <div className="flex gap-2 p-2">
+              <SearchInput label="Search for a product" placeholder="Search or scan a barcode" value={term} onChange={setTerm} onEnter={(text) => handleCode(text, true)} />
+              <ScanButton onScan={(code) => void handleCode(code)} />
             </div>
             <ul className="max-h-44 overflow-y-auto border-t" aria-label="Matching products">
               {(options.data ?? []).map((option) => (

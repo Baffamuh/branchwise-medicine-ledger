@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { BARCODE_PATTERN } from "./barcode";
+
 const text = (label: string, max: number) =>
   z.string().trim().min(1, `${label} is required`).max(max, `${label} must be ${max} characters or fewer`);
 
@@ -9,6 +11,11 @@ export const productSchema = z.object({
   genericName: text("Generic name", 150),
   category: text("Category", 80),
   sku: text("SKU", 60).regex(/^[A-Za-z0-9._\-/]+$/, "SKU can only use letters, numbers, dots, dashes and slashes"),
+  barcode: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .refine((value) => value === "" || BARCODE_PATTERN.test(value), "Barcode must be 3 to 60 letters or numbers, without spaces"),
   packSize: text("Pack size", 60),
   sellingPrice: z.number({ message: "Selling price is required" }).positive("Selling price must be above zero").max(100_000_000),
   reorderThreshold: z.number({ message: "Reorder level is required" }).int("Reorder level must be a whole number").min(0).max(1_000_000),

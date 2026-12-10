@@ -2,8 +2,10 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { normalizeCode } from "./barcode";
 import { describe, getRoles } from "./db.server";
 import { addDays, lagosDayStart, todayInLagos } from "./format";
+import type { ProductOption } from "./products.functions";
 import { cleanSearch, receiveStockSchema } from "./schemas";
 import { canManageStock, type Result } from "./types";
 
@@ -103,6 +105,43 @@ export const listStock = createServerFn({ method: "GET" })
     if (error) throw new Error(describe(error));
     const all = rows ?? [];
     return { rows: all.slice(0, limit).map(toStockRow), hasMore: all.length > limit };
+  });
+
+export type CodeMatch = { product: ProductOption; stock: StockRow | null };
+
+/** Finds the active product whose barcode or SKU is exactly the scanned code, with its stock at a branch. */
+export const findByCode = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ code: z.string().max(80), branchId: z.string().uuid().optional() }).parse(input))
+  .handler(async ({ data, context }): Promise<CodeMatch | null> => {
+    const code = normalizeCode(data.code);
+    if (!code) return null;
+    const { data: rows, error } = await context.supabase
+      .from("products")
+      .select("id, brand_name, generic_name, sku, pack_size, barcode")
+      .eq("is_active", true)
+      .or(`barcode.eq."${code}",sku.eq."${code}"`)
+      .limit(2);
+    if (error) throw new Error(describe(error));
+    const found = (rows ?? []).find((row) => row.barcode === code) ?? rows?.[0];
+    if (!found) return null;
+    const product = {
+      id: found.id,
+      brandName: found.brand_name,
+      genericName: found.generic_name,
+      sku: found.sku,
+      packSize: found.pack_size,
+    };
+    if (!data.branchId) return { product, stock: null };
+
+    const { data: stock, error: stockError } = await context.supabase
+      .from("stock_overview")
+      .select(STOCK_COLUMNS)
+      .eq("product_id", found.id)
+      .eq("branch_id", data.branchId)
+      .maybeSingle();
+    if (stockError) throw new Error(describe(stockError));
+    return { product, stock: stock ? toStockRow(stock) : null };
   });
 
 export type Batch = {

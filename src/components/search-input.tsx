@@ -10,12 +10,15 @@ export function SearchInput({
   placeholder,
   label,
   autoFocus,
+  onEnter,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   label: string;
   autoFocus?: boolean;
+  /** Enter (which a handheld scanner sends after a code). Resolve true to clear the box. */
+  onEnter?: (text: string) => Promise<boolean>;
 }) {
   const [text, setText] = useState(value);
   const emitted = useRef(value);
@@ -47,6 +50,17 @@ export function SearchInput({
         value={text}
         autoFocus={autoFocus}
         onChange={(event) => setText(event.target.value)}
+        onKeyDown={(event) => {
+          const entered = text.trim();
+          if (event.key !== "Enter" || !onEnter || !entered) return;
+          event.preventDefault();
+          void onEnter(entered).then((clear) => {
+            if (!clear) return;
+            emitted.current = "";
+            setText("");
+            onChange("");
+          });
+        }}
         className="h-10 bg-card pl-9"
       />
     </div>

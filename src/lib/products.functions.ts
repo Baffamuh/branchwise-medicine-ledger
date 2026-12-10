@@ -12,6 +12,7 @@ export type Product = {
   genericName: string;
   category: string;
   sku: string;
+  barcode: string;
   packSize: string;
   sellingPrice: number;
   reorderThreshold: number;
@@ -51,6 +52,13 @@ export const listProducts = createServerFn({ method: "GET" })
     if (cats.error) throw new Error(describe(cats.error));
 
     const all = rows.data ?? [];
+    // The overview has no barcode column, so read the barcodes of the listed products.
+    const ids = all.slice(0, PAGE).flatMap((row) => (row.id ? [row.id] : []));
+    const codes = ids.length
+      ? await context.supabase.from("products").select("id, barcode").in("id", ids)
+      : { data: [], error: null };
+    if (codes.error) throw new Error(describe(codes.error));
+    const barcodes = new Map((codes.data ?? []).map((row) => [row.id, row.barcode ?? ""]));
     return {
       hasMore: all.length > PAGE,
       categories: [...new Set((cats.data ?? []).map((row) => row.category))],
@@ -60,6 +68,7 @@ export const listProducts = createServerFn({ method: "GET" })
         genericName: row.generic_name ?? "",
         category: row.category ?? "",
         sku: row.sku ?? "",
+        barcode: barcodes.get(row.id ?? "") ?? "",
         packSize: row.pack_size ?? "",
         sellingPrice: Number(row.selling_price ?? 0),
         reorderThreshold: row.reorder_threshold ?? 0,
@@ -107,19 +116,23 @@ export const saveProduct = createServerFn({ method: "POST" })
       generic_name: data.genericName,
       category: data.category,
       sku: data.sku.toUpperCase(),
+      barcode: data.barcode === "" ? null : data.barcode,
       pack_size: data.packSize,
       selling_price: data.sellingPrice,
       reorder_threshold: data.reorderThreshold,
       is_active: data.isActive,
     };
-    const duplicate = `SKU ${values.sku} is already used by another product.`;
+    const duplicateOf = (error: { message: string }) =>
+      error.message.includes("barcode")
+        ? `Barcode ${values.barcode ?? ""} is already used by another product.`
+        : `SKU ${values.sku} is already used by another product.`;
     if (data.id) {
       const { data: rows, error } = await context.supabase.from("products").update(values).eq("id", data.id).select("id");
-      if (error) return { ok: false, error: describe(error, duplicate) };
+      if (error) return { ok: false, error: describe(error, duplicateOf(error)) };
       if (!rows?.length) return { ok: false, error: "That product could not be found." };
     } else {
       const { error } = await context.supabase.from("products").insert(values);
-      if (error) return { ok: false, error: describe(error, duplicate) };
+      if (error) return { ok: false, error: describe(error, duplicateOf(error)) };
     }
     return { ok: true };
   });

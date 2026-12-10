@@ -2,7 +2,6 @@ import { useState } from "react";
 import { createFileRoute, redirect, useRouter } from "@tanstack/react-router";
 import { BadgeCheck, Boxes, Building2, ReceiptText } from "lucide-react";
 
-import logo from "@/assets/uas-logo.png.asset.json";
 import { Button } from "@/components/ui/button";
 import { lovable } from "@/integrations/lovable-client";
 import { readParam } from "@/lib/search";
@@ -103,7 +102,7 @@ function Index() {
       <section className="flex items-center justify-center bg-background px-6 py-12">
         <div className="w-full max-w-sm text-center">
           <img
-            src={logo.url}
+            src="/logo-512.png"
             alt="U.A.S Rahamah Pharmaceuticals Nig. Ltd. logo"
             width={176}
             height={176}
